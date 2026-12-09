@@ -52,6 +52,9 @@ RUN \
 # Claude Desktop und Claude Code gehören seit 16.11. zu beiden Zielen (Wunsch Nutzer): auch dev-test hat sie vorinstalliert.
 # Fingerabdruck des Anthropic-Signaturschlüssels (Doku code.claude.com: desktop-linux und setup)
 ARG ANTHROPIC_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+# Mindestversion von Claude Code: slice 0.14 nutzt das Plugin-Feld `engines` (ab 2.1.323). Der Build bricht ab,
+# wenn der stabile Kanal eine ältere Version liefert.
+ARG CLAUDE_CODE_MIN=2.1.323
 
 RUN \
   echo "**** Anthropic-Repos (Claude Desktop + Claude Code) ****" && \
@@ -81,6 +84,8 @@ RUN \
     socat && \
   echo "**** Kontrolle ****" && \
   claude --version && dpkg -s claude-desktop | grep '^Version' && \
+  v="$(dpkg-query -W -f='${Version}' claude-code)" && \
+  dpkg --compare-versions "$v" ge "$CLAUDE_CODE_MIN" || { echo "Claude Code $v ist älter als $CLAUDE_CODE_MIN"; exit 1; } && \
   echo "**** aufräumen ****" && \
   apt-get autoclean && \
   rm -rf /config/.cache /var/lib/apt/lists/* /var/tmp/* /tmp/*
