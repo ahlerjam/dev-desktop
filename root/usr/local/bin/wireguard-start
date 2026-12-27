@@ -3,7 +3,7 @@
 # gleichzeitig (Wunsch Nutzer 16.11.: mehrere Netze dauerhaft erreichbar). Läuft beim Sitzungsstart (startwm.sh) und
 # von Hand nach dem Ablegen einer neuen Datei:   wireguard-start      Zustand:   sudo wg      Protokoll: ~/wireguard/letzter-start.log
 #
-# Voraussetzungen: wireguard-tools im Image (nur Ziel „desktop“) und die Capability NET_ADMIN am Container.
+# Voraussetzungen: wireguard-tools im Image und die Capability NET_ADMIN am Container.
 # Die Konfigurationen enthalten private Schlüssel: sie liegen nur im Home, nie im Image oder in einem Repo.
 #
 # Schutz des Desktops – ein Tunnel wird NICHT gestartet, wenn seine AllowedIPs

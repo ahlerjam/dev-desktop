@@ -1,13 +1,13 @@
-# Zwei Linux-Desktops im Browser: Debian 13 + XFCE (linuxserver webtop / Selkies), Multi-Arch (amd64 + arm64).
-# Zwei Ziele aus einem Dockerfile, gebaut per GitHub Actions (.github/workflows/build.yml):
-#   test     -> ghcr.io/ahlerjam/dev-desktop-test : Google Chrome + Chromium (aus webtop), Claude Desktop, Claude Code, Optik
-#   desktop  -> ghcr.io/ahlerjam/dev-desktop      : wie test, dazu Entwicklerwerkzeuge (git, gh, Node.js, Python, Build)
+# Linux-Desktop im Browser: Debian 13 + XFCE (linuxserver webtop / Selkies), Multi-Arch (amd64 + arm64).
+# Gebaut per GitHub Actions (.github/workflows/build.yml) nach ghcr.io/ahlerjam/dev-desktop, in zwei Stufen:
+#   basis    : Google Chrome + Chromium (aus webtop), Claude Desktop, Claude Code, Optik (nur Zwischenstufe)
+#   desktop  : dazu Entwicklerwerkzeuge (git, gh, Node.js, Python, Build) und WireGuard
 # Programme liegen bewusst im Image und nicht im Home: ein Home auf Netzspeicher kann zwischen arm64 und x86 wandern.
 # Was zur Laufzeit per apt installiert wird, merkt sich pakete-merken im Home; pakete-nachinstallieren spielt es bei
 # jedem Start wieder ein. Alles andere außerhalb des Homes ist nach dem nächsten Neustart weg.
 
 # ---------------------------------------------------------------------------------------------
-FROM lscr.io/linuxserver/webtop:debian-xfce AS test
+FROM lscr.io/linuxserver/webtop:debian-xfce AS basis
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -49,7 +49,6 @@ RUN \
   apt-get autoclean && \
   rm -rf /config/.cache /var/lib/apt/lists/* /var/tmp/* /tmp/*
 
-# Claude Desktop und Claude Code gehören seit 16.11. zu beiden Zielen (Wunsch Nutzer): auch dev-test hat sie vorinstalliert.
 # Fingerabdruck des Anthropic-Signaturschlüssels (Doku code.claude.com: desktop-linux und setup)
 ARG ANTHROPIC_FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 
@@ -94,7 +93,7 @@ COPY /root /
 # Benutzer heißt „jam“ statt „abc“. Das Basis-Image verdrahtet „abc“ fest in allen Startskripten (s6-setuidgid abc,
 # usermod … abc), deshalb bleibt „abc“ bestehen und „jam“ ist ein zweiter Name für dieselbe UID 1000 (PUID/PGID im
 # Deployment). Er steht in passwd/group ganz oben (das Basis-Image belegt UID/GID 1000 schon anderweitig), damit die Auflösung UID → Name „jam“ liefert (Terminal, whoami, sudo).
-# Gleiche Gruppen wie „abc“, damit sudo ohne Passwort weiter geht. Hintergrundbild: blau = Dev-Desktop, orange = dev-test.
+# Gleiche Gruppen wie „abc“, damit sudo ohne Passwort weiter geht.
 RUN \
   echo "UID/GID 1000 im Basis-Image: $(getent passwd 1000) / $(getent group 1000)" && \
   groupadd -o -g 1000 jam && \
@@ -106,18 +105,13 @@ RUN \
   done && \
   [ "$(getent passwd 1000 | cut -d: -f1)" = jam ] && [ "$(getent group 1000 | cut -d: -f1)" = jam ] && \
   id jam && id abc && \
-  ln -sf test.png /usr/share/backgrounds/dev-desktop/hintergrund.png && \
-  test -s /usr/share/backgrounds/dev-desktop/hintergrund.png && \
-  echo "**** Paketstand des Images festhalten (pakete-merken vergleicht dagegen) ****" && \
-  install -d /usr/share/dev-desktop && LC_ALL=C apt-mark showmanual | LC_ALL=C sort -u > /usr/share/dev-desktop/basis-pakete.txt && \
-  test -s /usr/share/dev-desktop/basis-pakete.txt && command -v setsid flock pgrep comm && \
-  test -s /usr/share/dev-desktop/CLAUDE.md
+  command -v setsid flock pgrep comm
 
 EXPOSE 3000
 VOLUME /config
 
 # ---------------------------------------------------------------------------------------------
-FROM test AS desktop
+FROM basis AS desktop
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN \
@@ -153,6 +147,7 @@ RUN \
   rm -rf /config/.cache /var/lib/apt/lists/* /var/tmp/* /tmp/*
 
 RUN ln -sf desktop.png /usr/share/backgrounds/dev-desktop/hintergrund.png && test -s /usr/share/backgrounds/dev-desktop/hintergrund.png && \
-  rm -f /usr/share/dev-desktop/CLAUDE.md && \
+  echo "**** Paketstand des Images festhalten (pakete-merken vergleicht dagegen) ****" && \
+  install -d /usr/share/dev-desktop && \
   LC_ALL=C apt-mark showmanual | LC_ALL=C sort -u > /usr/share/dev-desktop/basis-pakete.txt && \
   grep -qx wireguard-tools /usr/share/dev-desktop/basis-pakete.txt

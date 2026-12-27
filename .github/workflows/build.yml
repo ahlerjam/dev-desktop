@@ -1,9 +1,7 @@
-name: Images bauen
+name: Image bauen
 
-# Baut beide Multi-Arch-Images (amd64 + arm64) aus einem Dockerfile und legt sie nach GHCR:
-#   Ziel test    -> ghcr.io/<owner>/dev-desktop-test  (Chrome, Chromium, Claude Desktop, Claude Code)
-#   Ziel desktop -> ghcr.io/<owner>/dev-desktop       (dazu Entwicklerwerkzeuge)
-# Die Digests stehen in der Zusammenfassung des Laufs.
+# Baut das Multi-Arch-Image (amd64 + arm64) und legt es nach ghcr.io/<owner>/dev-desktop.
+# Der Digest steht in der Zusammenfassung des Laufs.
 on:
   push:
     branches: [main]
@@ -31,28 +29,13 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: test
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          target: test
-          platforms: linux/amd64,linux/arm64
-          pull: true
-          push: true
-          provenance: false
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/dev-desktop-test:latest
-            ghcr.io/${{ github.repository_owner }}/dev-desktop-test:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      # baut auf den zwischengespeicherten Schichten von "test" auf
       - id: desktop
         uses: docker/build-push-action@v7
         with:
           context: .
           target: desktop
           platforms: linux/amd64,linux/arm64
+          pull: true
           push: true
           provenance: false
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -61,9 +44,6 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/dev-desktop:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Digests ausgeben
+      - name: Digest ausgeben
         run: |
-          {
-            echo "ghcr.io/${{ github.repository_owner }}/dev-desktop-test@${{ steps.test.outputs.digest }}"
-            echo "ghcr.io/${{ github.repository_owner }}/dev-desktop@${{ steps.desktop.outputs.digest }}"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "ghcr.io/${{ github.repository_owner }}/dev-desktop@${{ steps.desktop.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"

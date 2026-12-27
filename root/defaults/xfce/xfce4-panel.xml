@@ -60,7 +60,7 @@
     </property>
     <property name="plugin-10" type="string" value="actions"/>
     <!-- Starter: die .desktop-Dateien legt /defaults/startwm.sh nach ~/.config/xfce4/panel/launcher-N/.
-         Zeilen mit „plugin-14“ bzw. value="14" entfernt startwm.sh, wenn Claude Desktop nicht installiert ist (dev-test). -->
+         Zeilen mit „plugin-14“ bzw. value="14" entfernt startwm.sh, wenn Claude Desktop nicht installiert ist. -->
     <property name="plugin-11" type="string" value="launcher"><property name="items" type="array"><value type="string" value="xfce4-terminal.desktop"/></property></property>
     <property name="plugin-12" type="string" value="launcher"><property name="items" type="array"><value type="string" value="chromium.desktop"/></property></property>
     <property name="plugin-13" type="string" value="launcher"><property name="items" type="array"><value type="string" value="google-chrome.desktop"/></property></property>
