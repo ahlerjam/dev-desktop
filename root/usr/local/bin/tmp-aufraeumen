@@ -1,0 +1,44 @@
+#!/bin/sh
+# tmp-aufraeumen: räumt /tmp auf, damit die Platte des Rechners nicht vollläuft. /tmp liegt nicht im Home, sondern auf der
+# Platte des Knotens; am 31.12.2026 haben lange Bauläufe sie dort mit rund 150 GB gefüllt und der Pod wurde beendet.
+# Löscht oberste Einträge in /tmp, die dem Benutzer gehören, seit ALTER Minuten nicht mehr angefasst wurden (auch nichts darin)
+# und von keinem laufenden Programm benutzt werden. Je voller, desto strenger. Aufruf: tmp-aufraeumen [minuten]
+# Geschützt sind Desktop, Sitzungen und Schlösser (Liste unten). Protokoll: ~/.cache/tmp-aufraeumen.log
+LOG=$HOME/.cache/tmp-aufraeumen.log
+gb() { du -sx /tmp 2>/dev/null | awk '{printf "%d", $1/1048576}'; }
+frei() { df -Pk / | awk 'NR==2{printf "%d", $4/1048576}'; }
+G=$(gb); F=$(frei)
+ALTER=${1:-120}
+if [ -z "$1" ]; then
+  [ "$G" -ge 10 ] && ALTER=30
+  { [ "$G" -ge 30 ] || [ "$F" -le 25 ]; } && ALTER=10
+fi
+# Was gerade benutzt wird: Arbeitsordner und offene Dateien aller eigenen Programme
+BENUTZT=$(for p in /proc/[0-9]*; do readlink "$p/cwd" 2>/dev/null; ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'; done | sed -n 's#^\(/tmp/[^/]*\).*#\1#p' | sort -u)
+n=0
+for e in /tmp/* /tmp/.[!.]*; do
+  [ -e "$e" ] || [ -L "$e" ] || continue
+  case "$(basename "$e")" in
+    claude-*|cc-socks-*|selkies*|dbus-*|ssh-*|.X11-unix|.ICE-unix|.XIM-unix|.font-unix|.X*-lock|tmux-*|pulse-*|systemd-*|*.lock|xfce*|.xfsm*|.org.chromium*|gnome-keyring*|keyring-*|runtime-*) continue;;
+  esac
+  [ "$(stat -c %u "$e" 2>/dev/null)" = "$(id -u)" ] || continue
+  echo "$BENUTZT" | grep -qxF "$e" && continue
+  # irgendetwas darin jünger als ALTER Minuten? Dann bleibt es.
+  [ -n "$(find "$e" -mmin -"$ALTER" -print -quit 2>/dev/null)" ] && continue
+  s=$(du -sx "$e" 2>/dev/null | awk '{printf "%d", $1/1024}')
+  rm -rf -- "$e" 2>/dev/null && { n=$((n+1)); [ "${s:-0}" -ge 50 ] && echo "$(date '+%d.%m. %H:%M') gelöscht ${s} MB $e" >> "$LOG"; }
+done
+# alte Sitzungsordner von Claude (Ausgaben fertiger Hintergrundaufgaben), älter als zwei Tage und unbenutzt
+for e in /tmp/claude-"$(id -u)"/*/*; do
+  [ -d "$e" ] || continue
+  [ -n "$(find "$e" -mmin -2880 -print -quit 2>/dev/null)" ] && continue
+  rm -rf -- "$e" 2>/dev/null
+done
+G2=$(gb); F2=$(frei)
+echo "$(date '+%d.%m. %H:%M') /tmp ${G} -> ${G2} GB, frei auf / ${F2} GB, Grenze ${ALTER} min, ${n} Einträge gelöscht" >> "$LOG"
+if [ "$G2" -ge 40 ] || [ "$F2" -le 15 ]; then
+  echo "$(date '+%d.%m. %H:%M') ALARM: /tmp ${G2} GB, frei ${F2} GB. Größte: $(du -x -d1 /tmp 2>/dev/null | sort -rn | sed -n '2,5p' | awk '{printf "%d MB %s; ", $1/1024, $2}')" >> "$LOG"
+  echo "/tmp ${G2} GB, frei ${F2} GB" > "$HOME/.cache/tmp-alarm"
+else rm -f "$HOME/.cache/tmp-alarm"; fi
+tail -n 400 "$LOG" > "$LOG.neu" 2>/dev/null && mv "$LOG.neu" "$LOG"
+echo "/tmp ${G} -> ${G2} GB, frei ${F2} GB, ${n} gelöscht (Grenze ${ALTER} min)"

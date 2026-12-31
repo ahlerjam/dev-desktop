@@ -1,0 +1,8 @@
+#!/bin/sh
+# tmp-waechter: ruft alle 10 Minuten tmp-aufraeumen auf (bei wenig Platz alle 2). Läuft nur einmal (Schloss), auch wenn
+# im Home noch eine ältere Kopie per Autostart startet. Gestartet von /defaults/startwm.sh.
+exec 9>/tmp/tmp-waechter.lock; flock -n 9 || exit 0
+while true; do
+  /usr/local/bin/tmp-aufraeumen >/dev/null 2>&1
+  if [ -e "$HOME/.cache/tmp-alarm" ]; then sleep 120; else sleep 600; fi
+done
