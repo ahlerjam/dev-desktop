@@ -69,4 +69,8 @@ rm -f "${HOME}"/.config/google-chrome/Singleton* "${HOME}"/.config/chromium/Sing
 # der Desktop ist sofort da, die Programme folgen nach ein bis ein paar Minuten.
 /usr/local/bin/pakete-nachinstallieren > /dev/null 2>&1 &
 
+# /tmp klein halten: /tmp liegt auf der Platte des Knotens, nicht im Home. Der Wächter löscht alle 10 Minuten, was dort
+# lange unberührt und unbenutzt ist (siehe /usr/local/bin/tmp-aufraeumen). Im Hintergrund, eigene Sitzung.
+setsid /usr/local/bin/tmp-waechter > /dev/null 2>&1 < /dev/null &
+
 exec dbus-launch --exit-with-session /usr/local/bin/desktop-sitzung > /dev/null 2>&1

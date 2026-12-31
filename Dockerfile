@@ -105,7 +105,7 @@ RUN \
   done && \
   [ "$(getent passwd 1000 | cut -d: -f1)" = jam ] && [ "$(getent group 1000 | cut -d: -f1)" = jam ] && \
   id jam && id abc && \
-  command -v setsid flock pgrep comm
+  command -v setsid flock pgrep comm && test -x /usr/local/bin/tmp-aufraeumen && test -x /usr/local/bin/tmp-waechter && sh -n /usr/local/bin/tmp-aufraeumen
 
 EXPOSE 3000
 VOLUME /config
